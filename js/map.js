@@ -1,8 +1,13 @@
 // Weltkarte (Startseite): animierte Übersicht aller Orte.
-import { charSVG } from './art.js';
+import { charSVG, festYear } from './art.js';
 
 const VW = 1800;
-const VH = 900;
+const VH = 1220;
+const TOP = 80; // zusätzlicher Himmel über der Karte
+const month = new Date().getMonth();
+const WINTER = month === 11 || month < 2;
+const XMAS = month === 11;
+const YEAR = festYear();
 const R = (x, y, w, h, fill, rx = 0, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}" ${extra}/>`;
 const C = (cx, cy, r, fill, extra = '') => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" ${extra}/>`;
 const E = (cx, cy, rx, ry, fill, extra = '') => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" ${extra}/>`;
@@ -99,17 +104,34 @@ const BUILDINGS = {
     `<g class="swing">${P('M-28 -120 L-28 -50 M-12 -120 L-12 -50', 'none', 'stroke="#555" stroke-width="3"')}${R(-36, -52, 32, 8, '#ffca3a', 3)}</g>` +
     `<g class="fountain">${P('M130 -30 q-20 -60 -40 -10 M130 -30 q20 -60 40 -10 M130 -30 l0 -70', 'none', 'stroke="#4cc9f0" stroke-width="6" stroke-linecap="round"')}</g>` + E(130, -24, 36, 11, '#9aa5b1') + E(130, -27, 30, 7, '#4cc9f0') +
     R(30, -30, 6, 26, '#333') + R(26, -40, 14, 12, '#333', 3) + R(29, -38, 8, 8, '#fff7c2', 2) + EMO(-182, 4, 30, '🌼') + EMO(172, 6, 30, '🌷') },
+  xmas: { x: 330, y: 1052, draw: () => {
+    let t = '';
+    for (let i = 0; i < 5; i++) { const w = 34 + i * 17, y = -262 + i * 42; t += P(`M130 ${y} l${w} 62 q${-w * 0.5} 14 ${-w} 0 q${-w * 0.5} 14 ${-w} 0z`, i % 2 ? '#1f8a5a' : '#17734a') + P(`M130 ${y} l${w * 0.6} 38 q${-w * 0.3} 12 ${-w * 0.6} 0 q${-w * 0.3} 12 ${-w * 0.6} 0z`, '#fff', 'opacity=".9"') + [-0.5, 0.1, 0.6].map((k, j) => C(130 + k * w, y + 52, 5.5, ['#ff4d5e', '#ffd76a', '#4bb8ff'][(i + j) % 3], `class="mled" style="animation-delay:${(i * 3 + j) * 0.13}s"`)).join(''); }
+    return R(122, -24, 16, 24, '#5b3a22') + t + `<g class="mstar">${EMO(130, -250, 46, '⭐')}</g>` +
+      R(-130, -112, 190, 112, '#b0672f', 8) + VOLH(-130, -112, 190, 112, 8) + P('M-160 -98 L-35 -214 L90 -98 q-14 22 -26 0 q-16 26 -34 2 q-16 22 -32 -2 q-16 26 -34 0 q-16 24 -34 2 q-16 20 -34 -2 q-22 24 -56 0z', '#fff') + P('M-150 -100 L-35 -206 L80 -100', 'none', 'stroke="#cfe0f7" stroke-width="4"') +
+      ['#ff4d5e', '#ffca3a', '#4be37a', '#4bb8ff', '#ff6fb5'].map((c, i) => C(-105 + i * 35, -128 - (i === 2 ? 38 : i % 2 ? 26 : 0), 9, c)).join('') +
+      R(-62, -72, 52, 72, '#d9485f', 24) + C(-22, -36, 4, '#ffd76a') + MW(-118, -76, 38, 34) + MW(10, -76, 38, 34) + EMO(178, 4, 48, '⛄', 'class="duck"') + EMO(-164, 4, 44, '🎁'); } },
+  silvester: { x: 900, y: 1052, draw: () =>
+    [['#ff5fb8', -150, -250, 0], ['#ffd76a', 6, -318, 0.7], ['#5bd0ff', 158, -244, 1.3]].map(([c, x, y, d]) => `<g transform="translate(${x} ${y})"><g class="mfire" style="animation-delay:${d}s">${Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * 6.283; return P(`M${Math.cos(a) * 14} ${Math.sin(a) * 14} L${Math.cos(a) * 46} ${Math.sin(a) * 46}`, 'none', `stroke="${c}" stroke-width="6" stroke-linecap="round"`) + C(Math.cos(a) * 58, Math.sin(a) * 58, 4.5, '#fff'); }).join('')}</g></g>`).join('') +
+    R(-140, -130, 280, 130, '#4b36a4', 8) + VOLH(-140, -130, 280, 130, 8) + R(-150, -140, 300, 16, '#ffd76a', 6) + [-112, -72, 44, 84].map((x) => R(x, -104, 28, 56, '#ffd76a', 14)).join('') +
+    P('M-54 0 L-46 -230 H46 L54 0Z', '#3c2a86') + P('M-54 0 L-46 -230 H46 L54 0Z', 'url(#g-volh)') + P('M-58 -228 Q0 -330 58 -228Z', '#5a45bd') + C(0, -178, 38, '#ffd76a') + C(0, -178, 31, '#fffaf0') + P('M0 -178 V-202 M0 -178 L-9 -192', 'none', 'stroke="#e0245e" stroke-width="5" stroke-linecap="round"') +
+    R(-46, -118, 92, 40, '#0d0830', 8) + T(0, -88, 30, '#ff7cc8', String(YEAR)) + DOOR(-20, -58, 40, 58, '#e0245e') + EMO(-176, 4, 44, '🥳', 'class="duck"') + EMO(178, 4, 42, '🪩') },
+  boutique: { x: 1470, y: 1052, draw: () =>
+    R(-150, -196, 300, 196, '#ffe3ec', 6) + VOLH(-150, -196, 300, 196, 6) + R(-162, -214, 324, 24, '#e6b23c', 8) + VOL(-162, -214, 324, 24, 8) + P('M-70 -212 Q0 -290 70 -212Z', '#fff') + P('M-70 -212 Q0 -290 70 -212Z', 'none', 'stroke="#e6b23c" stroke-width="6"') + `<g class="mstar">${EMO(0, -222, 44, '💎')}</g>` +
+    `<text x="0" y="-152" font-size="34" text-anchor="middle" fill="#a06c14" style="font-family:Snell Roundhand,Georgia,serif;font-style:italic;font-weight:800">Maison Toki</text>` +
+    [[-136, 94], [42, 94]].map(([x, w]) => R(x, -128, w, 104, '#ffd9ea', 6, 'class="win"') + R(x, -128, w, 104, 'none', 6, 'stroke="#e6b23c" stroke-width="5"') + R(x, -128, w, 104, 'url(#g-glass)', 6)).join('') + EMO(-89, -42, 60, '👗', 'class="cup"') + EMO(68, -34, 44, '👠') + EMO(112, -40, 44, '👜') +
+    Array.from({ length: 12 }, (_, i) => P(`M${-150 + i * 25} -140 h25 l-3 20 q-9 9 -19 0z`, i % 2 ? '#fff' : '#d02a70')).join('') + DOOR(-30, -104, 60, 104, '#c21a63') + R(-36, -3, 72, 8, '#c21a63', 3) + EMO(-184, 4, 38, '🌹') + EMO(184, 4, 40, '🐩', 'class="duck"') },
 };
 
-const DECOR_TREES = [[40, 470], [1760, 470], [1750, 820], [40, 820], [480, 820], [960, 820], [1380, 560], [1350, 820]];
+const DECOR_TREES = [[40, 470], [1760, 470], [1750, 820], [40, 820], [480, 820], [960, 820], [1380, 560], [1350, 820], [70, 990], [600, 1000], [1190, 1000], [1755, 1000], [250, 850], [740, 850], [1620, 850], [90, 1200], [660, 1200], [1230, 1200], [1740, 1200]];
 
-function mapSVG(scenes, counts) {
+function mapSVG(scenes, counts, walkers) {
   let s = `<defs>
     <pattern id="mstripes" width="30" height="10" patternUnits="userSpaceOnUse">${R(0, 0, 15, 10, '#fff', 0, 'opacity=".25"')}</pattern>
     <pattern id="mbrick" width="24" height="14" patternUnits="userSpaceOnUse">${R(0, 0, 24, 1.5, '#fff', 0, 'opacity=".35"')}${R(0, 7, 24, 1.5, '#fff', 0, 'opacity=".35"')}${R(0, 0, 1.5, 7, '#fff', 0, 'opacity=".35"')}${R(12, 7, 1.5, 7, '#fff', 0, 'opacity=".35"')}</pattern>
     <linearGradient id="msky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd8ff"/><stop offset="1" stop-color="#c9f1ff"/></linearGradient>
   </defs>`;
-  s += R(0, 0, VW, 200, 'url(#msky)', 0, 'class="msky"') + `<g class="mstars">${Array.from({ length: 30 }, (_, i) => C((i * 157) % VW, 10 + ((i * 61) % 170), 1.5 + (i % 3), '#fff8c4')).join('')}</g>`;
+  s += R(-1600, -900, VW + 3200, 1102, '#7fd8ff', 0, 'class="msky"') + R(-1600, 0, VW + 3200, 202, 'url(#msky)', 0, 'class="msky"') + `<g class="mstars">${Array.from({ length: 30 }, (_, i) => C((i * 157) % VW, 10 + ((i * 61) % 170), 1.5 + (i % 3), '#fff8c4')).join('')}</g>`;
   s += `<g transform="translate(110 92)"><g class="sun"><g class="rays">${Array.from({ length: 12 }, (_, i) => R(-4, -78, 8, 26, '#ffd60a', 4, `transform="rotate(${i * 30})"`)).join('')}</g>${C(0, 0, 44, '#ffe066')}${C(-14, -6, 5, '#7a4a26')}${C(14, -6, 5, '#7a4a26')}${P('M-14 10 Q0 22 14 10', 'none', 'stroke="#7a4a26" stroke-width="4" stroke-linecap="round"')}</g></g>`;
   s += `<g transform="translate(110 92)"><g class="moon">${C(0, 0, 40, '#fff8c4')}${C(-12, -8, 7, '#efe6a8')}${C(10, 12, 9, '#efe6a8')}</g></g>`;
   const cloud = (y, k, dur, delay) => `<g transform="translate(0 ${y}) scale(${k})"><g class="cloud" style="animation-duration:${dur}s;animation-delay:${delay}s">${E(0, 0, 60, 24, '#fff')}${E(40, -16, 42, 28, '#fff')}${E(80, 0, 52, 22, '#fff')}</g></g>`;
@@ -118,23 +140,28 @@ function mapSVG(scenes, counts) {
   s += `<g transform="translate(0 150)"><g class="plane">${R(-250, -20, 200, 40, '#fff', 8)}${T(-150, 9, 24, '#ff6b6b', 'Willkommen! 🎉')}${P('M-50 0 L0 0', 'none', 'stroke="#999" stroke-width="2"')}${EMO(30, 16, 48, '✈️', 'transform="rotate(45 30 0)"')}</g></g>`;
   s += `<g transform="translate(1220 130)"><g class="balloon">${EMO(0, 0, 64, '🎈')}</g></g>`;
   // Wiese, Straßen
-  s += P(`M0 170 Q350 140 700 170 T${VW} 165 L${VW} ${VH} L0 ${VH}Z`, '#95d5b2') + P(`M0 170 Q350 140 700 170 T${VW} 165 L${VW} ${VH} L0 ${VH}Z`, 'url(#p-noise)');
-  s += P(`M0 175 Q350 145 700 175 T${VW} 170`, 'none', 'stroke="#b7e4c7" stroke-width="6"');
-  for (let k = 0; k < 60; k++) { const x = (k * 137) % VW, y = 200 + ((k * 89) % 680); s += P(`M${x} ${y} l3 -9 l3 9`, 'none', 'stroke="#6fbf8e" stroke-width="2" opacity=".7"'); }
+  const land = `M-1600 178 Q-700 150 0 170 Q350 140 700 170 T${VW} 165 Q2500 140 3400 178 V${VH + 900} H-1600Z`;
+  s += P(land, WINTER ? '#e6effb' : '#95d5b2') + P(land, 'url(#p-noise)') + P('M-1600 183 Q-700 155 0 175 Q350 145 700 175 T1800 170 Q2500 145 3400 183', 'none', `stroke="${WINTER ? '#fff' : '#b7e4c7'}" stroke-width="7"`);
+  if (WINTER) for (let k = 0; k < 46; k++) s += E((k * 211) % VW, 210 + ((k * 97) % 990), 40 + (k % 5) * 16, 9 + (k % 3) * 3, k % 3 ? '#fff' : '#cddcf3', 'opacity=".75"');
+  for (let k = 0; k < 60; k++) { const x = (k * 137) % VW, y = 200 + ((k * 89) % 990); s += P(`M${x} ${y} l3 -9 l3 9`, 'none', 'stroke="' + (WINTER ? '#a9c0dd' : '#6fbf8e') + '" stroke-width="2" opacity=".7"'); }
   const road = (x, y, w, h) => R(x, y - 6, w, h + 12, '#d6d3d1') + R(x, y - 6, w, 3, '#fff', 0, 'opacity=".5"') + R(x, y + h + 3, w, 3, '#a8a29e') + R(x, y, w, h, '#5f666d') + R(x, y, w, h, 'url(#p-noise)') + R(x, y, w, 6, '#000', 0, 'opacity=".12"');
-  s += road(0, 380, VW, 56) + road(0, 712, VW, 56);
-  for (let x = 10; x < VW; x += 70) s += R(x, 405, 36, 6, '#fff', 3) + R(x + 30, 737, 36, 6, '#fff', 3);
+  for (const y of [380, 712, 1084]) s += road(-1600, y, VW + 3200, 56);
+  for (let x = -1600; x < VW + 1600; x += 70) s += R(x, 405, 36, 6, '#fff', 3) + R(x + 30, 737, 36, 6, '#fff', 3) + R(x, 1109, 36, 6, '#fff', 3);
+  for (const x of [600, 1190]) s += R(x, 768, 28, 316, '#5f666d') + [0, 1, 2, 3].map((k) => R(x + 2, 772 + k * 10, 24, 5, '#fff', 1, 'opacity=".85"')).join('');
   s += R(316, 436, 28, 276, '#5f666d') + R(614, 436, 28, 276, '#5f666d') + R(925, 436, 28, 276, '#5f666d') + R(1385, 436, 28, 276, '#5f666d');
   for (const x of [300, 600, 910, 1370]) for (let k = 0; k < 4; k++) s += R(x + 18, 440 + k * 10, 24, 5, '#fff', 1, 'opacity=".85"');
   for (const x of [80, 1000, 1480, 1760]) s += `<g transform="translate(${x} 470)">${R(-3, -60, 6, 60, '#333')}${R(-10, -74, 20, 16, '#333', 4)}${R(-6, -70, 12, 9, '#fff7c2', 2, 'class="win"')}${E(0, 0, 14, 4, '#000', 'opacity=".15"')}</g>`;
-  for (const [x, y] of DECOR_TREES) s += `<g transform="translate(${x} ${y})">${E(0, 20, 26, 6, '#000', 'opacity=".15"')}<g class="sway" style="animation-delay:${(x % 7) * 0.3}s">${R(-6, -10, 12, 30, '#8d5524', 4)}${VOLH(-6, -10, 12, 30, 4)}${C(0, -32, 31, '#2d8a55')}${C(0, -30, 30, '#4aa36f')}${C(-14, -20, 18, '#40916c')}${C(-8, -42, 12, '#74c69d', 'opacity=".6"')}</g></g>`;
+  for (const [x, y] of DECOR_TREES) s += `<g transform="translate(${x} ${y})">${E(0, 20, 26, 6, '#000', 'opacity=".15"')}<g class="sway" style="animation-delay:${(x % 7) * 0.3}s">${R(-6, -10, 12, 30, '#8d5524', 4)}${VOLH(-6, -10, 12, 30, 4)}${C(0, -32, 31, '#2d8a55')}${C(0, -30, 30, '#4aa36f')}${C(-14, -20, 18, '#40916c')}${C(-8, -42, 12, '#74c69d', 'opacity=".6"')}${WINTER ? P('M-29 -42 Q-22 -66 0 -65 Q24 -66 29 -40 q-8 10 -15 0 q-7 12 -15 0 q-7 10 -14 0 q-7 10 -14 -2z', '#fff') : ''}</g></g>`;
   // Autos
   s += `<g transform="translate(0 425)"><g class="car carL">${EMO(0, 0, 54, '🚗')}</g></g>`;
   s += `<g transform="translate(0 425)"><g class="car carL2">${EMO(0, 0, 48, '🚕')}</g></g>`;
   s += `<g transform="translate(0 760)"><g class="car carR"><g transform="scale(-1 1)">${EMO(0, 0, 58, '🚌')}</g></g></g>`;
   s += `<g transform="translate(0 860)"><g class="bird">${P('M0 0 q10 -10 20 0 q10 -10 20 0', 'none', 'stroke="#333" stroke-width="3"')}</g></g>`;
+  s += `<g transform="translate(0 1132)"><g class="car carR2">${XMAS ? EMO(0, 0, 54, '🚙') + EMO(4, -36, 40, '🎄', 'transform="rotate(80 4 -44)"') : EMO(0, 0, 54, '🚙')}</g></g>`;
+  s += walkers;
   // Gebäude
   let i = 0;
+  let labels = ''; // Schilder über allen Gebäuden, damit kein Dach sie verdeckt
   for (const sc of scenes) {
     const b = BUILDINGS[sc.id];
     if (!b) continue;
@@ -142,14 +169,19 @@ function mapSVG(scenes, counts) {
     s += `<g transform="translate(${b.x} ${b.y})" class="bwrap" data-scene="${sc.id}">
       <g class="bld" style="--d:${0.15 + i * 0.12}s"><g class="bldi" style="animation-delay:${2 + i * 0.7}s">
         ${E(0, 2, 130, 16, 'url(#g-sh)')}${b.draw()}
-        <g transform="translate(0 30)">${R(-80, -4, 160, 40, '#fff', 20, 'class="pill"')}${T(0, 25, 22, '#3d2c5e', sc.name)}</g>
-        ${n ? `<g transform="translate(96 -150)" class="badge">${C(0, 0, 22, '#ff595e')}${T(0, 8, 20, '#fff', n)}</g>` : ''}
+        ${sc.isNew ? `<g transform="translate(-112 -196)"><g class="badge mneu">${R(-46, -21, 92, 42, '#ff3b6b', 21, 'stroke="#fff" stroke-width="5"')}${T(0, 10, 27, '#fff', 'NEU!')}</g></g>` : ''}
+        ${n ? `<g transform="translate(104 -150)"><g class="badge">${C(0, 0, 22, '#ff595e', 'stroke="#fff" stroke-width="4"')}${T(0, 8, 22, '#fff', n)}</g></g>` : ''}
         ${R(-140, -360, 280, 420, 'transparent', 0, 'class="hit"')}
       </g></g></g>`;
+    const hw = Math.max(80, sc.name.length * 7.4 + 16);
+    labels += `<g transform="translate(${b.x} ${b.y + 30})" class="mlbl" data-scene="${sc.id}"><g class="bld" style="--d:${0.15 + i * 0.12}s">${R(-hw, -4, hw * 2, 40, '#fff', 20, 'class="pill"')}${T(0, 25, 22, '#3d2c5e', sc.name)}</g></g>`;
     i++;
   }
-  s += R(0, 0, VW, VH, '#1a1f5c', 0, 'class="mshade"');
-  return `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet">${s}</svg>`;
+  s += labels;
+  s += R(-1600, -900, VW + 3200, VH + 1800, '#1a1f5c', 0, 'class="mshade"');
+  if (XMAS) s += `<g transform="translate(0 40)"><g class="msanta">${EMO(0, 0, 50, '🦌')}${EMO(56, 4, 50, '🦌')}${P('M20 -14 Q90 -6 128 -8', 'none', 'stroke="#ffd76a" stroke-width="3"')}${EMO(150, 6, 62, '🛷')}${EMO(152, -26, 44, '🎅')}${EMO(188, -8, 34, '🎁')}${[0, 1, 2, 3, 4, 5].map((k) => C(214 + k * 26, 4 + Math.sin(k * 2) * 12, 6 - k * 0.7, '#ffe08a', `class="mled" style="animation-delay:${k * 0.12}s"`)).join('')}</g></g>`;
+  if (WINTER) s += `<g class="msnow">${Array.from({ length: 70 }, (_, k) => C(-300 + ((k * 191) % 2400), -90, 3 + (k % 4) * 1.8, '#fff', `style="animation-duration:${7 + (k % 7)}s;animation-delay:${-((k * 1.7) % 14)}s"`)).join('')}</g>`;
+  return `<svg viewBox="0 ${-TOP} ${VW} ${VH + TOP}" preserveAspectRatio="xMidYMid meet" overflow="visible">${s}</svg>`;
 }
 
 export function createMap({ scenes, go, chars, sfx, unlock, isNight }) {
@@ -157,8 +189,8 @@ export function createMap({ scenes, go, chars, sfx, unlock, isNight }) {
   let busy = false;
 
   function walkers() {
-    return chars().slice(0, 4).map((c, i) =>
-      `<div class="walker" style="--d:${i * 4.5}s;--y:${44 + (i % 2) * 2}%"><div class="wbob">${charSVG(c.look, false)}</div></div>`).join('');
+    return chars().sort(() => Math.random() - 0.5).slice(0, 6).map((c, i) =>
+      `<g transform="translate(0 ${[352, 684, 1056][i % 3]})"><g class="walker c" style="--d:${-i * 5.5 - 2}s"><g transform="scale(.36)"><g class="wbob">${charSVG(c.look, false)}</g></g></g></g>`).join('');
   }
 
   function confetti(n = 70, x = null, y = null) {
@@ -197,7 +229,7 @@ export function createMap({ scenes, go, chars, sfx, unlock, isNight }) {
   function open(first = false) {
     const counts = {};
     for (const c of chars()) counts[c.sc] = (counts[c.sc] || 0) + 1;
-    root.innerHTML = `<div class="mapinner">${mapSVG(scenes, counts)}<div class="walkers">${walkers()}</div>
+    root.innerHTML = `<div class="mapinner">${mapSVG(scenes, counts, walkers())}
       <h1 class="mtitle">${[...'Tokiboki'].map((ch, k) => `<span style="--k:${k}">${ch}</span>`).join('')}</h1>
       <p class="msub">Wohin geht's? 👆</p></div>`;
     root.classList.toggle('night', isNight());
@@ -216,7 +248,8 @@ export function createMap({ scenes, go, chars, sfx, unlock, isNight }) {
       root.querySelectorAll('.mtitle span').forEach((s) => { s.classList.remove('hop'); void s.offsetWidth; s.classList.add('hop'); });
       return;
     }
-    const w = e.target.closest('.bwrap');
+    const hit = e.target.closest('.bwrap, .mlbl');
+    const w = hit && root.querySelector(`.bwrap[data-scene="${hit.dataset.scene}"]`);
     if (!w) return;
     busy = true;
     const id = w.dataset.scene;

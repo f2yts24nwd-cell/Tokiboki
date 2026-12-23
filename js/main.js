@@ -1,11 +1,13 @@
 import { sfx, unlock, setMuted, music, setVolumes } from './sound.js';
 import { searchItems, nameOf } from './names.js';
 import * as A from './art.js';
-import { SCENES, H, initialObjects, GLOBAL_DEFS } from './world.js';
+import { SCENES, H, initialObjects, GLOBAL_DEFS } from './welten.js';
 import { createMap } from './map.js';
 import * as DJ from './dj.js';
 import * as Learn from './learn.js';
 import { initPlaytime, openParents } from './playtime.js';
+import * as FX from './fx.js';
+import * as Fest from './fest.js';
 
 const SAVE_KEY = 'kunterbunt-welt-v1';
 const DEBUG = location.search.includes('debug');
@@ -26,6 +28,9 @@ const POSE = {
 POSE.tub = POSE.swing = POSE.slide = POSE.sit;
 const HAT_EMOJI = Object.fromEntries(Object.entries(A.HAT_ITEMS).map(([k, v]) => [v, k]));
 const GLASS_EMOJI = Object.fromEntries(Object.entries(A.GLASS_ITEMS).map(([k, v]) => [v, k]));
+
+const STYLE_EMOJI = Object.fromEntries(Object.entries(A.STYLE_ITEMS).map(([k, v]) => [v, k]));
+const EXTRA_EMOJI = Object.fromEntries(Object.entries(A.EXTRA_ITEMS).map(([k, v]) => [v, k]));
 
 const $ = (s) => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -109,12 +114,20 @@ function box(e, x, y, w, h) {
 }
 
 function buildScene(s) {
-  const root = div('scene' + (s.dusk ? ' dusk' : ''));
+  const root = div('scene' + (s.dusk ? ' dusk' : '') + (s.glossy ? ' glossy' : '') + (s.isNew ? ' neu' : ''));
   root.style.width = s.W + 'px';
   root.innerHTML = '<div class="layer bg"></div><div class="layer props"></div><div class="layer objs"></div><div class="layer fg"></div>' +
     '<div class="layer drag"></div><div class="layer shade"></div><div class="layer glows"></div><div class="layer fx"></div>';
   const L = (n) => root.querySelector('.' + n);
   L('bg').innerHTML = s.bg;
+  // Hintergrund-Ebenen, die sich langsamer mitbewegen (Tiefe)
+  (s.far || []).forEach((f) => {
+    const e = div('layer far');
+    e.dataset.k = f.k;
+    e.style.width = Math.ceil(2000 + (s.W - 1000) * (1 - f.k)) + 'px';
+    e.innerHTML = f.svg + (f.aurora ? '<canvas class="aurora" width="240" height="110"></canvas>' : '');
+    L('bg').before(e);
+  });
   const propEls = {};
   for (const p of s.props) {
     const e = div('prop k-' + p.kind);
@@ -125,11 +138,11 @@ function buildScene(s) {
     propEls[p.id] = e;
   }
   for (const f of s.fg) {
-    const e = div('fgp' + (f.prop ? ' fgtap' : ''));
+    const e = div('fgp' + (f.prop ? ' fgtap' : '') + (f.cls ? ' ' + f.cls : ''));
     if (f.prop) e.dataset.prop = f.prop;
     box(e, f.x, f.y, f.w, f.h);
     e.innerHTML = f.svg;
-    L('fg').append(e);
+    L(f.under ? 'props' : 'fg').append(e);
   }
   for (const g of s.glows) {
     const e = div('glow' + (g.prop ? '' : ' lit'));
@@ -157,7 +170,7 @@ function makeEl(o) {
     const inf = info(o);
     e.className = 'o i' + (inf.floaty ? ' floaty' : '');
     e.style.width = e.style.height = inf.size + 'px';
-    e.innerHTML = `<span style="font-size:${Math.round(inf.size * 0.8)}px;line-height:${inf.size}px">${o.k}</span>`;
+    e.innerHTML = `<span style="font-size:${Math.round(inf.size * 0.8)}px;line-height:${inf.size}px">${A.glyph(o.k)}</span>`;
   }
   els.set(o.id, e);
   return e;
@@ -179,11 +192,12 @@ function place(o) {
     e.style.transform = o.hold ? `translate(${-s / 2}px,${-s * 0.72}px)` : `translate(${o.x - s / 2}px,${o.y - s}px)`;
     return;
   }
+  if (SC[o.sc].glossy || o._sk) e.classList.toggle('onfloor', o.y >= FLOOR - 2 && !o._dragging);
   const p = poseOf(o);
   if (p.sit !== o._sit) rerenderChar(o);
   e.classList.toggle('seated', !!o.seat);
   e.style.transformOrigin = `${p.ax}px ${p.ay}px`;
-  e.style.transform = `translate(${o.x - p.ax}px,${o.y - p.ay}px)` + (p.r ? ` rotate(${p.r}deg)` : '');
+  e.style.transform = `translate(${o.x + (o._ox || 0) - p.ax}px,${o.y + (o._oy || 0) - p.ay}px)` + (p.r ? ` rotate(${p.r}deg)` : '');
 }
 
 function rerenderChar(o) {
@@ -199,7 +213,8 @@ function rerenderChar(o) {
 function localToWorld(c, lx, ly) {
   const p = poseOf(c);
   const dx = lx - p.ax, dy = ly - p.ay;
-  return p.r ? { x: c.x + dy, y: c.y - dx } : { x: c.x + dx, y: c.y + dy };
+  const x = c.x + (c._ox || 0), y = c.y + (c._oy || 0);
+  return p.r ? { x: x + dy, y: y - dx } : { x: x + dx, y: y + dy };
 }
 
 // ---------------- Szene & Scrollen ----------------
@@ -208,6 +223,7 @@ function layout() {
   VW = innerWidth / scale;
   stage.style.width = VW + 'px';
   stage.style.transform = `scale(${scale})`;
+  FX.resize(VW, scale);
   setScroll(state.scroll[state.scene]);
 }
 
@@ -215,7 +231,10 @@ function setScroll(v) {
   const s = SC[state.scene];
   v = clamp(v, 0, Math.max(0, s.W - VW));
   state.scroll[state.scene] = v;
-  sceneEls[state.scene].root.style.transform = `translateX(${-v}px)`;
+  const root = sceneEls[state.scene].root;
+  root.style.transform = `translateX(${-v}px)`;
+  for (const f of root.querySelectorAll(':scope > .far')) f.style.transform = `translateX(${v * f.dataset.k}px)`;
+  FX.setScroll(v);
 }
 
 function clientToWorld(cx, cy) {
@@ -226,12 +245,17 @@ function switchScene(id, silent) {
   for (const s of SCENES) sceneEls[s.id].root.classList.toggle('active', s.id === id);
   state.scene = id;
   document.querySelectorAll('.nb.place').forEach((b) => b.classList.toggle('active', b.dataset.target === id));
+  const nb = places.querySelector(`[data-target="${id}"]`);
+  if (nb) places.scrollTo({ left: nb.offsetLeft - places.clientWidth / 2 + nb.offsetWidth / 2, behavior: silent ? 'auto' : 'smooth' });
+  FX.setScene(SC[id], sceneEls[id].root);
   setScroll(state.scroll[id]);
+  Fest.enter(id);
   updateStored(id);
   applyWeather();
   if (!silent) {
     toast(SC[id].icon + ' ' + SC[id].name);
     sfx.whoosh();
+    if (!state.lite && stage.animate) stage.animate([{ clipPath: 'circle(4% at 50% 55%)' }, { clipPath: 'circle(78% at 50% 55%)' }], { duration: 480, easing: 'cubic-bezier(.3,.8,.4,1)' });
   }
   save();
 }
@@ -244,6 +268,7 @@ function applyProp(id) {
   e.classList.toggle('on', !!st.on);
   e.classList.toggle('open', !!st.open);
   if (p.kind === 'board') e.dataset.page = st.page || 0;
+  if (p.kind === 'fest') e.dataset.stage = st.stage || 0;
   sceneEls[p.sc].glows.querySelectorAll(`[data-prop="${id}"]`).forEach((g) => g.classList.toggle('lit', !!st.on));
 }
 
@@ -275,7 +300,7 @@ function stackTops(o) {
   if (o.t !== 'i') return [];
   const res = [];
   for (const b of Object.values(state.objs)) {
-    if (b === o || b.t !== 'i' || b.sc !== o.sc || b.hold || b._dragging || b._stored || falling.has(b)) continue;
+    if (b === o || b.t !== 'i' || b.sc !== o.sc || b.hold || b._dragging || b._stored || b.pin || falling.has(b)) continue;
     const inf = info(b);
     if (inf.floaty || inf.pet || inf.size < 44) continue;
     const hw = inf.size * 0.34;
@@ -318,6 +343,7 @@ function snapDrop(o) {
 
 // Liegt etwas noch auf einer Fläche? Sonst fällt es (z. B. wenn das Teil darunter weggenommen wurde).
 function supported(o) {
+  if (o.pin) return true;
   if (o.y >= FLOOR - 1) return true;
   for (const s of SC[o.sc].surfaces) if (Math.abs(s.y - o.y) <= 2 && fitsX(o, s)) return true;
   for (const s of stackTops(o)) if (Math.abs(s.y - o.y) <= 3 && fitsX(o, s)) return true;
@@ -354,6 +380,15 @@ function stepFalling(dt) {
       place(o);
       continue;
     }
+    if (o._fling && o.t === 'i') {
+      const e = els.get(o.id);
+      o._rot = (o._rot || 0) + (o._vx || 0) * dt * 0.9;
+      if (e) { e.classList.add('flung'); e.firstElementChild.style.rotate = o._rot + 'deg'; }
+      if (o.k === ':schneeball') {
+        const hit = Object.values(state.objs).find((c) => c.t === 'c' && c.sc === o.sc && !c._stored && Math.abs(c.x - o.x) < 48 && o.y < c.y + 10 && o.y > c.y - 200);
+        if (hit) { Fest.snowHit(o, hit); continue; }
+      }
+    }
     o._vy = Math.min(2600, (o._vy || 0) + GRAV * dt);
     const ny = o.y + o._vy * dt;
     let nx = o.x + (o._vx || 0) * dt;
@@ -374,9 +409,19 @@ function stepFalling(dt) {
       const speed = o._vy;
       o.y = landY;
       if (landS) o.x = clamp(o.x, landS.x1 + 2, landS.x2 - 2);
+      const bounce = o.t === 'i' ? info(o).bounce : 0;
+      if ((o._fling || bounce > 0.5) && speed * bounce > 190 && !(landS && landS.c)) {
+        o._vy = -speed * bounce;
+        o._vx = (o._vx || 0) * 0.72;
+        if (o.sc === state.scene) sfx.land();
+        place(o);
+        continue;
+      }
       falling.delete(o);
+      settle(o);
       o._vy = o._vx = 0;
       if (speed > 500) {
+        if (o.sc === state.scene) for (let i = 0; i < 4; i++) FX.dust(o.x + rand(-24, 24), o.y + 8, o.sc === 'xmas' ? '#ffffff' : '#ffe9b8');
         bump(o);
         if (o.sc === state.scene) sfx.land();
       }
@@ -388,6 +433,14 @@ function stepFalling(dt) {
     }
     place(o);
   }
+}
+
+/** Nach einem Wurf wieder gerade hinstellen. */
+function settle(o) {
+  o._fling = false;
+  o._rot = 0;
+  const e = els.get(o.id);
+  if (e) { e.classList.remove('flung'); e.firstElementChild.style.rotate = ''; }
 }
 
 // Wer im Freibad ins Becken fällt, schwimmt.
@@ -406,7 +459,7 @@ function bump(o, cls = 'land') {
   if (!e) return;
   const inner = e.firstElementChild;
   if (o.t === 'c' && inner.classList.contains('swinging')) return;
-  inner.classList.remove('land', 'wiggle', 'jump');
+  inner.classList.remove('land', 'wiggle', 'jump', 'twirl');
   void inner.offsetWidth;
   inner.classList.add(cls);
   setTimeout(() => inner.classList.remove(cls), 600);
@@ -566,6 +619,7 @@ function releaseHeld(c, vx = 0) {
 function hold(c, it) {
   if (c.holding && c.holding !== it.id) releaseHeld(c, 160);
   c.holding = it.id;
+  it.pin = false;
   it.hold = c.id;
   it.sc = c.sc;
   falling.delete(it);
@@ -638,6 +692,7 @@ function transformItem(o, k) {
 }
 
 function eat(c, it) {
+  Fest.event('feed');
   const inf = info(it);
   const m = localToWorld(c, 60, 87);
   const e = els.get(it.id);
@@ -657,6 +712,7 @@ function eat(c, it) {
 }
 
 function wear(c, it, key, val, map) {
+  Fest.event('wear');
   const old = c.look[key];
   removeObj(it, false);
   c.look[key] = val;
@@ -682,10 +738,11 @@ function useTool(c, it, tool) {
     case 'haircolor': L.hc = A.HAIR_COLORS[(A.HAIR_COLORS.indexOf(L.hc) + 1) % A.HAIR_COLORS.length]; sfx.splash(); break;
     case 'shirt': L.style = pick(['tshirt', 'streifen', 'pulli']); L.shirt = pick(others(A.CLOTH_COLORS, L.shirt)); sfx.whoosh(); break;
     case 'dress': L.style = 'kleid'; L.shirt = pick(others(A.CLOTH_COLORS, L.shirt)); sfx.whoosh(); break;
-    case 'pants': if (L.style === 'kleid') L.style = 'tshirt'; L.pants = pick(others(A.CLOTH_COLORS, L.pants)); sfx.whoosh(); break;
+    case 'pants': if (A.isDress(L.style)) L.style = 'tshirt'; L.pants = pick(others(A.CLOTH_COLORS, L.pants)); sfx.whoosh(); break;
     case 'shoes': L.shoes = pick(others(A.CLOTH_COLORS, L.shoes)); sfx.whoosh(); break;
     case 'soap': sfx.splash(); break;
   }
+  if (['shirt', 'dress', 'pants', 'shoes'].includes(tool)) Fest.event('wear');
   rerenderChar(c);
   const head = localToWorld(c, 60, 60);
   burst(c.sc, head.x, head.y, tool === 'soap' ? '🫧' : '✨', 7);
@@ -707,6 +764,8 @@ function applyToChar(it, c) {
     startFall(it, 160, -400);
     return true;
   }
+  if (it.k === ':schneeball') { Fest.snowHit(it, c); return true; }
+  if (inf.wear) { wear(c, it, inf.wear[0], inf.wear[1], inf.wear[0] === 'style' ? STYLE_EMOJI : EXTRA_EMOJI); return true; }
   if (inf.food || inf.drink) { serve(c, it.k); eat(c, it); return true; }
   if (inf.hat) { wear(c, it, 'hat', inf.hat, HAT_EMOJI); return true; }
   if (inf.glasses) { wear(c, it, 'glasses', inf.glasses, GLASS_EMOJI); return true; }
@@ -719,11 +778,14 @@ function applyToChar(it, c) {
 
 // ---------------- Antippen ----------------
 function bubble(c, text) {
-  const head = localToWorld(c, 60, 0);
+  const head = localToWorld(c, 60, c.look.hat ? -34 : 0);
+  bubbleAt(c.sc, head.x, head.y - 10, text);
+}
+function bubbleAt(sc, x, y, text) {
   const b = div('bubble');
   b.textContent = text;
-  box(b, head.x, head.y - 10);
-  sceneEls[c.sc].fx.append(b);
+  box(b, x, y);
+  sceneEls[sc].fx.append(b);
   setTimeout(() => b.remove(), 1500);
 }
 
@@ -735,12 +797,16 @@ function tapObj(o) {
     bubble(o, Math.random() < 0.3 ? `Ich bin ${ensureName(o)}!` : pick(['Hallo!', 'Hihi!', '😊', '❤️', '🎵', '🌈', '⭐', 'Juhu!', '😋', 'Hey!']));
     return;
   }
+  if (Fest.tapItem(o)) return;
   const inf = info(o);
   if (o.k === '🎁' || o.k === '🎈' || (o.k === '🥚' && (o._taps || 0) >= 2)) remember();
   if (o.k === '🎁') {
     transformItem(o, pick(A.GIFT_TOYS));
-    burst(o.sc, o.x, o.y - 40, '🎉', 6);
+    burst(o.sc, o.x, o.y - 40, '🎉', 4);
+    FX.sparkle(o.x, o.y - 40, 30);
+    FX.confetti(o.x, o.y - 40, 30, 0.7);
     sfx.sparkle();
+    Fest.event('gift');
     return;
   }
   if (o.k === '🥚') {
@@ -787,8 +853,11 @@ function tapProp(id) {
   const p = PROPS[id];
   const st = state.props[id];
   const e = sceneEls[p.sc].propEls[id];
-  if (!['dj', 'bell', 'confetti', 'swing', 'deco', 'quiz', 'animals', 'dive'].includes(p.kind)) remember();
+  if (!['dj', 'bell', 'confetti', 'swing', 'deco', 'quiz', 'animals', 'dive', 'fest'].includes(p.kind)) remember();
   switch (p.kind) {
+    case 'fest':
+      Fest.act(id);
+      return;
     case 'toggle':
       st.on = !st.on;
       applyProp(id);
@@ -931,41 +1000,14 @@ function tapProp(id) {
 }
 
 // ---------------- Festival ----------------
-const FEST_COLORS = ['#ff595e', '#ff924c', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93', '#ff6fb5', '#00bbf9'];
 
 function festConfetti(sc, x, y, n = 30) {
-  if (sc !== state.scene) return;
-  const layer = sceneEls[sc].fx;
-  for (let i = 0; i < n; i++) {
-    const c = document.createElement('i');
-    c.className = 'fconf';
-    c.style.background = FEST_COLORS[i % FEST_COLORS.length];
-    box(c, x, y);
-    c.style.setProperty('--dx', rand(-260, 260) + 'px');
-    c.style.setProperty('--dy', rand(-420, -120) + 'px');
-    c.style.setProperty('--r', rand(-720, 720) + 'deg');
-    c.style.animationDuration = rand(1.4, 2.4) + 's';
-    layer.append(c);
-    setTimeout(() => c.remove(), 2600);
-  }
+  if (sc === state.scene) FX.confetti(x, y, n);
 }
 
 function firework(sc, x, y) {
   if (sc !== state.scene) return;
-  const layer = sceneEls[sc].fx;
-  const col = pick(FEST_COLORS);
-  const fw = div('fw');
-  box(fw, x, y);
-  for (let i = 0; i < 18; i++) {
-    const d = document.createElement('i');
-    const a = (i / 18) * Math.PI * 2;
-    d.style.background = d.style.color = i % 3 ? col : '#fff8c4';
-    d.style.setProperty('--dx', Math.cos(a) * rand(90, 140) + 'px');
-    d.style.setProperty('--dy', Math.sin(a) * rand(90, 140) + 'px');
-    fw.append(d);
-  }
-  layer.append(fw);
-  setTimeout(() => fw.remove(), 1600);
+  FX.rocket(x, y, { shape: Math.random() < 0.6 ? 'kugel' : pick(FX.SHAPES)[0], size: rand(0.7, 1.05), from: 560 });
 }
 
 function festFx(fx) {
@@ -1053,6 +1095,7 @@ function tick() {
             if (o._cook >= 3) {
               o._cook = 0;
               transformItem(o, A.COOK[o.k]);
+              Fest.event('cook');
               if (s.id === state.scene) { sfx.sizzle(); sfx.sparkle(); }
               burst(s.id, o.x, o.y - 40, '✨', 5);
             }
@@ -1115,14 +1158,31 @@ function tick() {
   dayCycle(false);
   weatherTick();
   gameTick();
+  idleTick();
+  Fest.tick();
   if (state.props.radio.on && sc === 'haus' && tickN % 2 === 0) burst('haus', 680, 220, pick(['🎵', '🎶']), 1, 'up');
   for (const o of objs) {
     if (o.sc !== sc) continue;
     if (o.t === 'c' && state.night && o.seat === 'haus:bett' && tickN % 4 === 0) burst(sc, o.x - 90, o.y - 60, '💤', 1, 'up');
-    if (o.t === 'i' && !o.hold && !o._dragging && !o._stored && !falling.has(o) && info(o).pet && !info(o).floaty && !o._walk && Math.random() < 0.05) {
+    if (o.t === 'i' && !o.hold && !o._dragging && !o._stored && !falling.has(o) && info(o).pet && !info(o).floaty && !o._walk && !o.pin && Math.random() < 0.05) {
       startFall(o, rand(-170, 170), -560);
     }
   }
+}
+
+// Figuren leben auch von allein ein bisschen
+function idleTick() {
+  if (Math.random() > 0.09 || document.body.classList.contains('map-open')) return;
+  const all = Object.values(state.objs).filter((c) => c.t === 'c' && c.sc === state.scene && !c._stored && !c._dragging && !c._show && c.x > state.scroll[c.sc] - 60 && c.x < state.scroll[c.sc] + VW + 60);
+  const c = pick(all);
+  if (!c || baseMood(c) === 'sleep') return;
+  const pal = all.find((o) => o !== c && Math.abs(o.x - c.x) < 170 && Math.abs(o.y - c.y) < 120);
+  if (pal) {
+    const [a, b] = pick([['Spielst du mit? 😊', 'Klar! 🎉'], ['Du siehst toll aus!', 'Danke! 🥰'], ['Kennst du einen Witz?', 'Hihihi! 😂'], ['👋', '👋'], ['Ich hab dich lieb! ❤️', 'Ich dich auch! 💕']]);
+    bubble(c, a);
+    setMood(c, 'happy', 1400);
+    setTimeout(() => { if (state.objs[pal.id] && pal.sc === c.sc) { bubble(pal, b); setMood(pal, 'happy', 1500); bump(pal, 'jump'); } }, 1300);
+  } else if (Math.random() < 0.5) { setMood(c, 'happy', 1500); bump(c, 'jump'); burst(c.sc, c.x, c.y - 200, pick(['🎵', '💭', '✨']), 1, 'up'); }
 }
 
 // ---------------- Eingabe ----------------
@@ -1145,7 +1205,7 @@ stage.addEventListener('pointerdown', (e) => {
   if (!pan) {
     const pe = e.target.closest('.prop, .fgtap');
     const t = performance.now();
-    pan = { id: e.pointerId, sx: e.clientX, start: state.scroll[state.scene], prop: pe ? pe.dataset.prop : null, moved: false, lx: e.clientX, lt: t, v: 0 };
+    pan = { id: e.pointerId, sx: e.clientX, sy: e.clientY, start: state.scroll[state.scene], prop: pe ? pe.dataset.prop : null, moved: false, lx: e.clientX, lt: t, v: 0 };
     panV = 0;
   }
 });
@@ -1164,7 +1224,7 @@ window.addEventListener('pointermove', (e) => {
   }
   if (pan && pan.id === e.pointerId) {
     const dx = e.clientX - pan.sx;
-    if (!pan.moved && Math.abs(dx) > 10) pan.moved = true;
+    if (!pan.moved && Math.abs(dx) > 10) { pan.moved = true; Fest.userPan(); }
     if (pan.moved) {
       setScroll(pan.start - dx / scale);
       const t = performance.now();
@@ -1186,7 +1246,12 @@ function pointerEnd(e, cancelled) {
     return;
   }
   if (pan && pan.id === e.pointerId) {
-    if (!pan.moved && pan.prop && !cancelled) tapProp(pan.prop);
+    if (!pan.moved && !cancelled) {
+      const w = clientToWorld(pan.sx, pan.sy);
+      if (pan.prop && !$('#fwp').classList.contains('hidden') && w.y < 480) Fest.tapEmpty(w.x, w.y);
+      else if (pan.prop) tapProp(pan.prop);
+      else if (!Fest.tapEmpty(w.x, w.y)) FX.sparkle(w.x, w.y, 9);
+    }
     else if (pan.moved) panV = performance.now() - pan.lt < 90 ? pan.v : 0;
     pan = null;
     save();
@@ -1212,7 +1277,10 @@ function beginDrag(d) {
   }
   if (o.t === 'c' && o.seat) leaveSeat(o);
   if (o.t === 'c' && o.ride) o.ride = null;
-  if (o.t === 'i') { o._drive = null; o._fly = null; }
+  if (o.t === 'i') { o._drive = null; o._fly = null; o.pin = false; settle(o); }
+  o._ox = o._oy = 0;
+  d.vx = d.vy = 0;
+  d.t = performance.now();
   falling.delete(o);
   o._vx = o._vy = 0;
   if (o.t === 'i') checkSupport(o.sc);
@@ -1233,8 +1301,16 @@ function moveDrag(d) {
   const o = d.o;
   const w = clientToWorld(d.lx, d.ly);
   o.x = clamp(w.x + d.ox, 10, SC[o.sc].W - 10);
-  o.y = clamp(w.y + d.oy, 40, H + 60);
+  const nx = o.x, ny = clamp(w.y + d.oy, 40, H + 60);
+  const t0 = performance.now(), dt = Math.max(4, t0 - d.t) / 1000;
+  if (d.px != null) {
+    d.vx = 0.55 * d.vx + 0.45 * ((nx - d.px) / dt);
+    d.vy = 0.55 * d.vy + 0.45 * ((ny - d.py) / dt);
+  }
+  d.px = nx; d.py = ny; d.t = t0;
+  o.y = ny;
   place(o);
+  if (Math.hypot(d.vx, d.vy) > 160) FX.trail(o.x, o.y - (o.t === 'c' ? 100 : info(o).size / 2));
   const edge = 80;
   d.auto = d.lx < edge ? -(edge - d.lx) * 10 : d.lx > innerWidth - edge ? (d.lx - (innerWidth - edge)) * 10 : 0;
   const t = navTargetAt(d.lx, d.ly);
@@ -1255,8 +1331,9 @@ function showDropHint(o) {
       else line = dropTarget(o);
     } else {
       ch = charAt(o);
-      if (!ch || !(info(o).food || info(o).drink || info(o).hat || info(o).glasses || info(o).tool || o.k === '💩' || (info(o).size <= 95 && !info(o).floaty))) ch = null;
-      if (!ch && !info(o).floaty) line = dropTarget(o);
+      if (!ch || !(info(o).food || info(o).drink || info(o).hat || info(o).glasses || info(o).tool || info(o).wear || o.k === '💩' || (info(o).size <= 95 && !info(o).floaty))) ch = null;
+      if (!ch && Fest.canPin(o)) ring = { x: o.x, y: o.y - info(o).size * 0.5 };
+      else if (!ch && !info(o).floaty) line = dropTarget(o);
     }
   }
   if (hintChar !== ch) {
@@ -1283,6 +1360,7 @@ function endDrag(d, cx, cy) {
   const e = els.get(o.id);
   o._dragging = false;
   e.classList.remove('dragging');
+  e.firstElementChild.style.rotate = '';
   showDropHint(null);
   if (![...drags.values()].some((x) => x.active)) nav.classList.remove('dropmode');
   document.querySelectorAll('.nb.hover').forEach((b) => b.classList.remove('hover'));
@@ -1306,17 +1384,42 @@ function endDrag(d, cx, cy) {
   if (o.t === 'c') {
     setMood(o, null);
     if (trySeat(o)) return;
+    Fest.dropped(o);
+    const pal = Object.values(state.objs).find((x) => x.t === 'c' && x !== o && x.sc === o.sc && !x._stored && !x._sk && !x._dn && Math.abs(x.x - o.x) < 92 && Math.abs(x.y - o.y) < 90);
+    if (pal) setTimeout(() => hug(o, pal), 420);
   } else {
     const c = charAt(o);
     if (c && applyToChar(o, c)) return;
+    if (Fest.canPin(o)) { o.pin = true; place(o); updateStored(o.sc); Fest.pinned(o); save(); return; }
     const pet = (info(o).food || info(o).drink) && petAt(o);
     if (pet) { feedPet(pet, o); return; }
+  }
+  // Schwungvoll losgelassen? Dann fliegt es!
+  const still = performance.now() - (d.t || 0) > 90;
+  if (!still && Math.hypot(d.vx, d.vy) > 850 && !info(o).floaty) {
+    o._fling = o.t === 'i';
+    const cap = o.t === 'i' ? 1700 : 900;
+    startFall(o, clamp(d.vx * 0.8, -cap, cap), clamp(d.vy * 0.8, -1500, 900));
+    sfx.whoosh();
+    if (o.t === 'c') { setMood(o, 'happy', 1200); bubble(o, pick(['Huiiii! 🤸', 'Ich fliiiege! 🦸', 'Nochmal! 😆'])); }
+    save();
+    return;
   }
   sfx.drop();
   autoOpen(o);
   snapDrop(o);
   startFall(o);
   save();
+}
+
+function hug(a, b) {
+  if (!state.objs[a.id] || !state.objs[b.id] || a._dragging || b._dragging || a.sc !== b.sc) return;
+  for (const c of [a, b]) { setMood(c, 'happy', 1800); bump(c, 'jump'); }
+  const x = (a.x + b.x) / 2, y = Math.min(a.y, b.y) - 150;
+  burst(a.sc, x, y, '❤️', 5, 'up');
+  FX.sparkle(x, y, 16, ['#ff9adf', '#ffd0e8', '#ffffff']);
+  bubble(b, pick(['Schön, dass du da bist! 🤗', 'Knuddeln! 💕', 'Hey, du! 🥰', 'Beste Freunde! 💛']));
+  sfx.sparkle();
 }
 
 // Wird etwas in einen geschlossenen Schrank gezogen, geht die Tür von selbst auf.
@@ -1351,14 +1454,16 @@ for (const s of SCENES) {
   const b = document.createElement('button');
   b.className = 'nb place';
   b.dataset.target = s.id;
-  b.innerHTML = `<b>${s.iconHTML || s.icon}</b><i>${s.short || s.name}</i>`;
+  b.innerHTML = `<b>${s.iconHTML || s.icon}</b><i>${s.short || s.name}</i>${s.isNew ? '<span class="nneu">NEU</span>' : ''}`;
   b.addEventListener('click', () => { unlock(); if (state.scene !== s.id) switchScene(s.id); });
   places.append(b);
 }
 
 function navTargetAt(x, y) {
+  const pr = places.getBoundingClientRect();
   for (const b of document.querySelectorAll('.nb[data-target]')) {
     const r = b.getBoundingClientRect();
+    if (b.parentNode === places && (x < pr.left || x > pr.right)) continue;
     if (x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 10 && y <= r.bottom + 10) return b.dataset.target;
   }
   return null;
@@ -1418,7 +1523,7 @@ function renderDrawerGrid() {
     empty = q.trim() ? 'Nichts gefunden 🤔' : 'Tippe oben ein, was du suchst';
   } else if (!list.length) empty = 'Hier erscheinen die Sachen, die du zuletzt benutzt hast';
   const grid = drawer.querySelector('.grid');
-  grid.innerHTML = list.length ? list.map((k) => `<div class="di" data-k="${k}" title="${nameOf(k)}">${k}</div>`).join('') : `<p class="dempty">${empty}</p>`;
+  grid.innerHTML = list.length ? list.map((k) => `<div class="di" data-k="${k}" title="${nameOf(k)}">${A.glyph(k)}</div>`).join('') : `<p class="dempty">${empty}</p>`;
 }
 $('#dSearch').addEventListener('input', renderDrawerGrid);
 function openDrawer() {
@@ -1525,13 +1630,14 @@ const ED_ROWS = [
   { key: 'hair', label: 'Frisur', opts: A.HAIR_STYLES, vb: '-12 -40 144 150' },
   { key: 'hc', label: 'Haarfarbe', colors: A.HAIR_COLORS.concat(A.HAIR_COLORS_EXTRA) },
   { key: 'eyes', label: 'Augen', colors: A.EYE_COLORS },
-  { key: 'style', label: 'Kleidung', opts: A.SHIRT_STYLES, vb: '0 80 120 130' },
+  { key: 'style', label: 'Kleidung', opts: A.SHIRT_STYLES.concat(A.STYLES_FEST), vb: '0 80 120 130' },
   { key: 'shirt', label: 'Oberteil', colors: A.CLOTH_COLORS },
   { key: 'pants', label: 'Hose', colors: A.CLOTH_COLORS },
   { key: 'shoes', label: 'Schuhe', colors: A.CLOTH_COLORS },
-  { key: 'hat', label: 'Hut', opts: A.HATS.concat(A.HATS_EXTRA), vb: '-12 -46 144 150' },
-  { key: 'glasses', label: 'Brille', opts: A.GLASSES.concat(A.GLASSES_EXTRA), vb: '10 30 100 70' },
-  { key: 'extra', label: 'Extras', opts: A.EXTRAS, vb: '-40 -40 200 270' },
+  { key: 'hat', label: 'Hut', opts: A.HATS.concat(A.HATS_FEST, A.HATS_EXTRA), vb: '-12 -46 144 150' },
+  { key: 'glasses', label: 'Brille', opts: A.GLASSES.concat(A.GLASSES_FEST, A.GLASSES_EXTRA), vb: '10 30 100 70' },
+  { key: 'beard', label: 'Bart', opts: A.BEARDS, vb: '10 30 100 90' },
+  { key: 'extra', label: 'Extras', opts: A.EXTRAS.concat(A.EXTRAS_FEST), vb: '-40 -40 200 270' },
 ];
 
 function renderEditor() {
@@ -1542,7 +1648,8 @@ function renderEditor() {
     const cur = c.look[r.key] || '';
     const lock = (v) => {
       const rw = Learn.rewardFor(r.key, v);
-      return rw && !Learn.isUnlocked(rw.id) ? ` locked" data-lock="${rw.id}` : '';
+      const id = rw && !Learn.isUnlocked(rw.id) ? rw.id : Fest.locked(r.key, v);
+      return id ? ` locked${id.startsWith('shop:') ? ' coin' : ''}" data-lock="${id}` : '';
     };
     const swBg = (col) => (col === 'rainbow' ? 'linear-gradient(135deg,#ff595e,#ffca3a,#8ac926,#1982c4,#6a4c93)' : col);
     const items = r.colors
@@ -1557,6 +1664,7 @@ editor.querySelector('.ed-opts').addEventListener('click', (e) => {
   if (!b || !editing) return;
   if (b.dataset.lock) {
     sfx.boing();
+    if (b.dataset.lock.startsWith('shop:')) { toast('🪙 Gibt es in der Luxus-Boutique!'); Fest.openShop(b.dataset.lock.slice(5)); return; }
     toast('🔒 Mit Vokabeln freischalten!');
     closeModals();
     Learn.open('shop');
@@ -1587,9 +1695,11 @@ $('#edName').addEventListener('input', (e) => {
 });
 $('#edName').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 
-function openEditor(c) {
+function openEditor(c, theme) {
   closeModals();
   editing = c;
+  editor.classList.toggle('forshow', !!theme);
+  $('#edTheme').innerHTML = theme ? `<b>${theme.i} ${theme.n}</b> ${theme.tips.join(' · ')}` : '';
   $('#edName').value = ensureName(c);
   renderEditor();
   editor.classList.remove('hidden');
@@ -1646,6 +1756,9 @@ $('#sCycle').addEventListener('click', (e) => {
 $('#sLite').addEventListener('click', () => {
   state.lite = !state.lite;
   document.body.classList.toggle('lite', !!state.lite);
+  FX.setLite(state.lite);
+  FX.resize(VW, scale);
+  FX.setScroll(state.scroll[state.scene]);
   renderSettings();
   sfx.click();
   save();
@@ -1719,7 +1832,7 @@ function mountAll() {
   }
   for (const o of all) {
     if (o.t === 'c' && o.seat && SEATS[o.seat].pose === 'swing') swingClass(SEATS[o.seat], true, o);
-    if (!o.hold && !o.seat && !o.ride) startFall(o);
+    if (!o.hold && !o.seat && !o.ride && !o.pin) startFall(o);
   }
   SCENES.forEach((s) => updateStored(s.id));
 }
@@ -1781,6 +1894,7 @@ function weatherTick() {
 // ---------------- Haustiere folgen ihrer Figur ----------------
 const canFollow = (o) => o.t === 'i' && info(o).pet && !info(o).floaty && !['🐠', '🐬', '🐳'].includes(o.k);
 function befriend(c, it) {
+  Fest.event('pet');
   it.follow = c.id;
   it.x = clamp(c.x - 90, 30, SC[c.sc].W - 30);
   place(it);
@@ -1839,6 +1953,7 @@ function petAt(it) {
   return best;
 }
 function feedPet(pet, food) {
+  Fest.event('feed');
   const e = els.get(food.id);
   delete state.objs[food.id];
   els.delete(food.id);
@@ -1881,6 +1996,7 @@ function posRider(c, v) {
   place(c);
 }
 function ride(c, v) {
+  Fest.event('ride');
   c.ride = v.id;
   c.seat = null;
   falling.delete(c);
@@ -2003,6 +2119,7 @@ function takePhoto() {
   void ab.offsetWidth;
   ab.classList.add('got');
   toast('📸 Foto im Album!');
+  Fest.event('photo');
 }
 
 function renderPhoto(ph, w) {
@@ -2019,6 +2136,9 @@ function renderPhoto(ph, w) {
   root.classList.remove('party', 'beat', 'laserfx');
   root.classList.toggle('wx-snow', ph.wx === 'snow');
   root.style.transform = `translateX(${-ph.scroll}px)`;
+  root.querySelectorAll('canvas, .mirror > *').forEach((c) => c.remove());
+  root.querySelectorAll('.far').forEach((f) => (f.style.transform = `translateX(${ph.scroll * f.dataset.k}px)`));
+  root.querySelectorAll('.prop, .fgp').forEach((f) => { f.style.transform = ''; f.classList.remove('fly', 'dancing', 'magic'); });
   for (const l of root.querySelectorAll('.layer.objs, .layer.drag, .layer.fx')) l.innerHTML = '';
   for (const [id, st] of Object.entries(ph.props)) {
     const pe = root.querySelector(`.prop[data-prop="${id}"]`);
@@ -2027,6 +2147,7 @@ function renderPhoto(ph, w) {
       pe.classList.toggle('open', !!st.open);
       pe.classList.remove('swing0', 'swing1');
       if (st.page != null) pe.dataset.page = st.page;
+      if (st.stage != null) pe.dataset.stage = st.stage;
     }
     root.querySelectorAll(`.glow[data-prop="${id}"]`).forEach((g) => g.classList.toggle('lit', !!st.on));
   }
@@ -2037,7 +2158,7 @@ function renderPhoto(ph, w) {
     if (o.t === 'c') {
       const pose = o.ride ? POSE.sit : o.seat && SEATS[o.seat] ? POSE[SEATS[o.seat].pose] : POSE.stand;
       e.className = 'o c';
-      e.innerHTML = `<div class="ci">${A.charSVG(o.look, pose.sit)}<div class="hand">${o.heldK ? `<div class="o i" style="width:${A.itemInfo(o.heldK).size}px;height:${A.itemInfo(o.heldK).size}px;transform:translate(${-A.itemInfo(o.heldK).size / 2}px,${-A.itemInfo(o.heldK).size * 0.72}px)"><span style="font-size:${Math.round(A.itemInfo(o.heldK).size * 0.8)}px;line-height:${A.itemInfo(o.heldK).size}px">${o.heldK}</span></div>` : ''}</div></div>`;
+      e.innerHTML = `<div class="ci">${A.charSVG(o.look, pose.sit)}<div class="hand">${o.heldK ? `<div class="o i" style="width:${A.itemInfo(o.heldK).size}px;height:${A.itemInfo(o.heldK).size}px;transform:translate(${-A.itemInfo(o.heldK).size / 2}px,${-A.itemInfo(o.heldK).size * 0.72}px)"><span style="font-size:${Math.round(A.itemInfo(o.heldK).size * 0.8)}px;line-height:${A.itemInfo(o.heldK).size}px">${A.glyph(o.heldK)}</span></div>` : ''}</div></div>`;
       e.style.transformOrigin = `${pose.ax}px ${pose.ay}px`;
       e.style.transform = `translate(${o.x - pose.ax}px,${o.y - pose.ay}px)` + (pose.r ? ` rotate(${pose.r}deg)` : '');
       if (ph.night && o.seat && SEATS[o.seat] && SEATS[o.seat].pose === 'lie') e.classList.add('m-sleep');
@@ -2047,7 +2168,7 @@ function renderPhoto(ph, w) {
       e.className = 'o i';
       e.style.width = e.style.height = inf.size + 'px';
       e.style.transform = `translate(${o.x - inf.size / 2}px,${o.y - inf.size}px)`;
-      e.innerHTML = `<span style="font-size:${Math.round(inf.size * 0.8)}px;line-height:${inf.size}px">${o.k}</span>`;
+      e.innerHTML = `<span style="font-size:${Math.round(inf.size * 0.8)}px;line-height:${inf.size}px">${A.glyph(o.k)}</span>`;
     }
     layer.append(e);
   }
@@ -2248,6 +2369,7 @@ function gameTick() {
     if (c.wish && c.look[c.wish.key] === c.wish.value) {
       clearWant(c);
       games().friseur++;
+      Fest.event('wish');
       celebrate(c, '💇 Wunsch erfüllt!', games().friseur);
     }
     if (c.order || c.wish) orderBubble(c);
@@ -2274,6 +2396,7 @@ function serve(c, k) {
     c.order = null;
     orderBubble(c);
     games().cafe++;
+    Fest.event('order');
     setTimeout(() => celebrate(c, '☕ Bestellung erledigt!', games().cafe), 800);
   } else orderBubble(c);
 }
@@ -2305,6 +2428,7 @@ function renderQuiz() {
   const c = $('#quiz .quizc');
   if (quiz.i >= quiz.qs.length) {
     const ok = quiz.ok;
+    Fest.event('quiz');
     const stars = ok === 5 ? 2 : ok >= 3 ? 1 : 0;
     if (stars) Learn.addStars(stars);
     const nb = ok === 5 ? Learn.checkBadges(['quiz']) : [];
@@ -2357,6 +2481,7 @@ function remember() {
   $('#bUndo').classList.remove('off');
 }
 function rebuildWorld(snap) {
+  Fest.stopAll();
   for (const e of els.values()) e.remove();
   els.clear();
   falling.clear();
@@ -2458,6 +2583,9 @@ const TUT = [
   ['🧺🔍', 'Die Kiste', 'In der Kiste findest du hunderte Sachen – mit der Suche ganz schnell.'],
   ['↩️📸', 'Zurück & Fotos', 'Oben links holst du Weggeworfenes zurück. Mit 📸 machst du Fotos für dein Album.'],
   ['☕💇🎧', 'Mini-Spiele', 'Im Café bestellen Gäste etwas, beim Friseur gibt es Wünsche, am DJ-Pult wartet ein Rhythmus-Spiel und in der Schule ein Quiz.'],
+  ['🎄🎆👜', 'Feste & Luxus', 'Im <b>Weihnachtsdorf</b> fliegst du mit dem Schlitten, an <b>Silvester</b> malst du Feuerwerk in den Himmel und in der <b>Luxus-Boutique</b> gibt es Modenschauen!'],
+  ['🎯🪙', 'Missionen', 'Oben links warten immer 3 Missionen. Dafür gibt es <b>Toki-Taler</b> für die Boutique.'],
+  ['☃️💨', 'Werfen!', 'Lass etwas mit Schwung los – dann fliegt es! Bälle hüpfen, Schneebälle treffen.'],
   ['🎓⭐', 'Lernen & Freischalten', 'Löse Vokabel-Lektionen, sammle Sterne und schalte coole Sachen frei!'],
 ];
 let tutI = 0;
@@ -2481,6 +2609,7 @@ function renderTut() {
 function endTutorial() {
   $('#tut').classList.add('hidden');
   state.tutDone = true;
+  state.fest.news = 17;
   save();
 }
 
@@ -2495,6 +2624,31 @@ function init() {
   setMuted(state.muted);
   document.body.insertAdjacentHTML('afterbegin', GLOBAL_DEFS);
   SCENES.forEach(buildScene);
+  FX.setLite(state.lite);
+  Fest.init({
+    state: () => state, SC, PROPS, sceneEls, els, falling, sfx, unlock, save, remember, toast, burst, bubble, bubbleAt, setMood, place, leaveSeat, miniSVG, switchScene, setScroll, openEditor,
+    VW: () => VW,
+    jump: (o, cls = 'jump') => bump(o, cls),
+    bump: (p) => propBump(sceneEls[p.sc].propEls[p.id]),
+    apply: applyProp,
+    spawn: spawnItem,
+    remove: (o) => removeObj(o, false),
+    rerender: rerenderChar,
+    name: (c) => escapeHTML(ensureName(c)),
+    toWorld: clientToWorld,
+    closeAll: () => { closeDrawer(); closeModals(); },
+    grab: (c, sc) => {
+      if (c.seat) leaveSeat(c);
+      c.ride = null;
+      falling.delete(c);
+      c.sc = sc;
+      if (c.holding && state.objs[c.holding]) state.objs[c.holding].sc = sc;
+      sceneEls[sc].objs.append(els.get(c.id));
+    },
+    radioOn: () => !!state.props.radio.on,
+    djOn: () => DJ.isPlaying(),
+    goFromMap: (id) => switchScene(id),
+  });
   initWeather();
   mountAll();
   layout();
@@ -2504,6 +2658,7 @@ function init() {
   addEventListener('orientationchange', () => setTimeout(layout, 200));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { saveNow(); music(false); state.props.radio.on = false; applyProp('radio'); DJ.stopAll(); }
+    Fest.syncMusic();
   });
   document.addEventListener('gesturestart', (e) => e.preventDefault());
   document.addEventListener('dblclick', (e) => e.preventDefault());
@@ -2511,14 +2666,27 @@ function init() {
   setInterval(tick, 500);
   let last = performance.now();
   const loop = (t) => {
-    const dt = clamp((t - last) / 1000, 0, 0.05);
+    const real = (t - last) / 1000;
+    const dt = clamp(real, 0, 0.05);
     last = t;
     stepFalling(dt);
     stepSlides(dt);
     stepPets(dt);
     stepVehicles(dt);
     festivalFrame();
+    Fest.frame(dt);
+    FX.step(dt, real, document.body.classList.contains('map-open') || document.body.classList.contains('learn-open') || document.body.classList.contains('catch-open'));
     for (const d of drags.values()) {
+      if (d.active) {
+        if (t - d.t > 40) d.vx *= 0.86;
+        const e = els.get(d.o.id);
+        if (e) e.firstElementChild.style.rotate = clamp(d.vx / 55, -24, 24).toFixed(1) + 'deg';
+        const pr = places.getBoundingClientRect();
+        if (d.ly > pr.top - 8 && places.scrollWidth > places.clientWidth) {
+          if (d.lx > pr.right - 46 && d.lx < pr.right + 30) places.scrollLeft += 520 * dt;
+          if (d.lx < pr.left + 46 && d.lx > pr.left - 30) places.scrollLeft -= 520 * dt;
+        }
+      }
       if (d.active && d.auto && d.o.sc === state.scene) {
         setScroll(state.scroll[state.scene] + d.auto * dt);
         moveDrag(d);
@@ -2538,6 +2706,7 @@ function init() {
       closeModals();
       switchScene(id, state.scene === id);
       if (!state.tutDone) setTimeout(openTutorial, 700);
+      else setTimeout(Fest.whatsNew, 900);
     },
     chars: () => Object.values(state.objs).filter((o) => o.t === 'c'),
     isNight: () => state.night,
@@ -2589,6 +2758,7 @@ function init() {
     sfx,
     unlock,
     stopAll: () => {
+      Fest.stopAll();
       music(false);
       state.props.radio.on = false;
       applyProp('radio');
@@ -2600,7 +2770,7 @@ function init() {
       saveNow();
     },
   });
-  if (DEBUG) window.__dbg = { state, SC, startFall, newObj, falling, sceneEls, removeObj, setScroll, switchScene, place, snapDrop, dropTarget, checkSupport, supported, endDrag, beginDrag, moveDrag, els, get VW() { return VW; } };
+  if (DEBUG) window.__dbg = { Fest, FX, tapProp, applyToChar, tapObj, undo, takePhoto, state, SC, startFall, newObj, falling, sceneEls, removeObj, setScroll, switchScene, place, snapDrop, dropTarget, checkSupport, supported, endDrag, beginDrag, moveDrag, els, get VW() { return VW; } };
   else if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
 }
 

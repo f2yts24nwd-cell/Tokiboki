@@ -1319,3 +1319,6 @@ export function initialObjects() {
   o.push(ch('park', 700, 700, { skin: '#ffc4d6', hair: 'dutt', hc: '#ff7eb6', style: 'kleid', shirt: '#ffca3a', pants: '#ffffff', shoes: '#9b5de5', hat: 'schleife', glasses: '' }));
   return o;
 }
+
+// Zeichen-Helfer für weitere Welten (js/welten.js)
+export { R, C, E, P, G, T, VOL, VOLH, SH, GRAIN, GLASS, stars, svgWrap, svgWrap0, shadeHex, shade2, plant, windowSVG, FLOOR };
