@@ -29,8 +29,9 @@
   </nav>
 
   <div id="topbar">
-    <div class="tl"><button class="tb" id="bUndo" aria-label="Rückgängig"><b>↩️</b></button></div>
+    <div class="tl"><button class="tb" id="bUndo" aria-label="Rückgängig"><b>↩️</b></button><button id="bFest" aria-label="Missionen und Taler"><b>🎯</b><span class="tal">0</span><i>🪙</i></button></div>
     <div class="tr">
+      <button class="tb hidden" id="bTune" aria-label="Musik"><b>🎵</b></button>
       <button class="tb hidden" id="bWeather" aria-label="Wetter"><b>☀️</b></button>
       <button class="tb" id="bAlbum" aria-label="Fotoalbum"><b>🖼️</b></button>
       <button class="tb" id="bPhoto" aria-label="Foto"><b>📸</b></button>
@@ -56,11 +57,13 @@
 
   <div id="editor" class="modal hidden">
     <div class="card ed">
+      <p id="edTheme"></p>
       <div class="ed-left">
         <input type="text" id="edName" maxlength="14" placeholder="Name …" autocomplete="off" autocorrect="off" spellcheck="false">
         <div class="ed-prev"></div>
         <button class="btn" id="edRandom">🎲 Zufall</button>
-        <button class="btn primary" data-close>Fertig ✓</button>
+        <button class="btn primary edok" data-close>Fertig ✓</button>
+        <button class="btn primary" id="edShow">🎬 Laufsteg!</button>
       </div>
       <div class="ed-opts"></div>
     </div>
@@ -126,6 +129,32 @@
   <div id="quiz" class="modal hidden">
     <div class="card quizc"></div>
   </div>
+
+  <div id="missions" class="modal hidden"><div class="card fcard"></div></div>
+  <div id="shop" class="modal hidden"><div class="card shopc"></div></div>
+  <div id="show" class="modal hidden"><div class="card fcard"></div></div>
+  <div id="orakel" class="modal hidden"><div class="card orac"></div></div>
+  <div id="advent" class="modal hidden"><div class="card advc"><h2>🎄 Adventskalender</h2><p class="advt"></p><div class="doors"></div><button class="btn primary" data-x="1">Fertig</button></div></div>
+  <div id="news" class="modal hidden">
+    <div class="card newsc">
+      <small>Großes Update</small>
+      <h2>Drei neue Welten!</h2>
+      <div class="newsg">
+        <button data-go="xmas"><b>🎄</b><strong>Weihnachtsdorf</strong><i>Schlitten fliegen, Baum schmücken, Schneemann bauen, Schlittschuh laufen</i></button>
+        <button data-go="silvester"><b>🎆</b><strong>Silvester-Party</strong><i>Countdown, Tanzfläche, Orakel und dein eigenes Feuerwerk</i></button>
+        <button data-go="boutique"><b>👜</b><strong>Luxus-Boutique</strong><i>Modenschau mit Jury, Zauber-Umkleide und schicke Kleider</i></button>
+      </div>
+      <p>🎯 Neu: <b>Missionen</b> mit Toki-Talern · ☄️ Sachen <b>werfen</b> · 🤗 Figuren <b>knuddeln</b></p>
+      <button class="btn primary" data-x="1">Los geht's! 🚀</button>
+    </div>
+  </div>
+  <div id="cd" class="hidden"></div>
+  <div id="mbanner"></div>
+  <div id="fwp" class="hidden">
+    <div class="fws"></div>
+    <div class="fwr"><div class="fwc"></div><input type="text" id="fwText" class="hidden" maxlength="8" placeholder="Dein Name" autocomplete="off" autocorrect="off" spellcheck="false"><button class="fwa" data-auto="1">🎇 Große Show</button><button class="fwx" data-x="1" aria-label="Schließen">✕</button></div>
+  </div>
+  <div id="catch" class="hidden"><canvas></canvas><div class="chud"></div><div class="cplay"></div><div class="cend hidden"></div></div>
 
   <div id="flash"></div>
 

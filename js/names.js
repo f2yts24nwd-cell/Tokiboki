@@ -31,6 +31,14 @@ export const NAMES = {
   '🦦': 'Otter Tier', '🐬': 'Delfin Tier', '🐳': 'Wal Tier', '🦭': 'Robbe Seehund Tier', '🛟': 'Rettungsring Schwimmring Schwimmbad', '🩱': 'Badeanzug Schwimmen', '🩳': 'Badehose Shorts',
   '🥽': 'Taucherbrille Schwimmbrille', '🏐': 'Wasserball Ball', '🦈': 'Hai Tier', '🏊': 'Schwimmen', '🥜': 'Nüsse Erdnüsse', '🥬': 'Salat Gemüse', '🍃': 'Blätter',
   '🌈': 'Regenbogen', '☂️': 'Regenschirm Schirm', '⛄': 'Schneemann', '❄️': 'Schneeflocke', '🧣': 'Schal', '🧤': 'Handschuhe', '🪁': 'Drachen Flugdrachen', '🔦': 'Taschenlampe',
+  // Feste & Mode
+  ':kugelr': 'Weihnachtskugel Christbaumkugel rot Weihnachten', ':kugelg': 'Weihnachtskugel Christbaumkugel gold Weihnachten', ':kugelb': 'Weihnachtskugel Christbaumkugel blau Weihnachten', ':kugelp': 'Weihnachtskugel Christbaumkugel rosa Weihnachten',
+  ':sternchen': 'Weihnachtsstern Stern Weihnachten', ':zuckerstange': 'Zuckerstange Süßigkeit Weihnachten', ':lebkuchen': 'Lebkuchen Lebkuchenmann Weihnachten Plätzchen', ':schleifchen': 'Festschleife Schleife Weihnachten',
+  ':schneeball': 'Schneeball Schnee Winter', ':punsch': 'Kinderpunsch Punsch trinken Weihnachten', ':sekt': 'Kindersekt Sekt trinken Silvester', ':berliner': 'Berliner Pfannkuchen Krapfen Silvester', ':rakete': 'Silvesterrakete Rakete Feuerwerk Silvester', ':wunderkerze': 'Wunderkerze Feuerwerk Silvester',
+  ':parfum': 'Parfüm Duft Mode', ':santa': 'Weihnachtsmütze Mütze Nikolaus Weihnachten', ':geweih': 'Rentiergeweih Geweih Weihnachten', ':elf': 'Elfenmütze Mütze Weihnachten', ':bommel': 'Bommelmütze Mütze Winter', ':party': 'Partyhut Hut Silvester Geburtstag', ':barett': 'Barett Baskenmütze Mode', ':tiara': 'Diadem Tiara Krone Mode',
+  ':neujahr': 'Neujahrsbrille Brille Silvester', ':diva': 'Diva-Brille Brille Mode', ':schal': 'Strickschal Schal Winter', ':kette': 'Perlenkette Kette Mode', ':tasche': 'Handtasche Tasche Mode', ':boa': 'Federboa Boa Mode', ':schmetterling': 'Feenflügel Flügel Schmetterling',
+  ':xpulli': 'Weihnachtspulli Pulli Weihnachten', ':ballkleid': 'Ballkleid Kleid Mode', ':glitzer': 'Glitzerkleid Kleid Mode', ':anzug': 'Anzug Mode', ':mantel': 'Plüschmantel Mantel Mode',
+  '🎄': 'Weihnachtsbaum Tannenbaum Weihnachten', '🛷': 'Schlitten Winter', '🦌': 'Rentier Tier Weihnachten', '🐻‍❄️': 'Eisbär Tier', '🐷': 'Glücksschwein Schwein Tier Silvester', '🍀': 'Kleeblatt Glück Silvester', '🐩': 'Pudel Hund Tier', '👜': 'Handtasche Tasche Mode', '👠': 'Stöckelschuh Schuhe Mode', '💄': 'Lippenstift Mode', '💍': 'Ring Schmuck Mode', '👛': 'Portemonnaie Geldbörse Mode', '🌹': 'Rose Blume',
 };
 
 export function nameOf(k) {

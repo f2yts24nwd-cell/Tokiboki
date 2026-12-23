@@ -1,6 +1,6 @@
 'use strict';
 // Offline-Cache für die Spielwelt. Bei Änderungen VERSION erhöhen.
-const VERSION = 'kunterbunt-v16';
+const VERSION = 'kunterbunt-v17';
 const FILES = [
   './',
   './index.html',
@@ -9,6 +9,10 @@ const FILES = [
   './js/main.js',
   './js/art.js',
   './js/world.js',
+  './js/welten.js',
+  './js/fest.js',
+  './js/fx.js',
+  './js/tunes.js',
   './js/sound.js',
   './js/map.js',
   './js/dj.js',

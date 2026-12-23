@@ -217,6 +217,12 @@ export const sfx = {
     noise({ t: 0.06, v: 0.3, f: 1800, q: 1, delay: 0.08 });
   },
   rain: () => noise({ t: 1.2, v: 0.08, f: 4000, q: 0.3, type: 'highpass' }),
+  spray: () => { noise({ t: 0.18, v: 0.2, f: 6000, q: 0.6, type: 'highpass' }); noise({ t: 0.22, v: 0.16, f: 6500, q: 0.6, type: 'highpass', delay: 0.22 }); },
+  snow: () => { noise({ t: 0.16, v: 0.3, f: 1400, f2: 500, q: 0.7 }); noise({ t: 0.1, v: 0.14, f: 3200, q: 0.8, delay: 0.05 }); },
+  tick: (n = 5) => { tone({ type: 'triangle', f: n <= 3 ? 1175 : 784, t: 0.16, v: 0.28 }); tone({ f: 98, f2: 60, t: 0.18, v: 0.4 }); },
+  whistle: () => { tone({ f: 700, f2: 2600, t: 0.75, v: 0.045 }); noise({ t: 0.7, v: 0.07, f: 1200, f2: 5200, q: 2 }); },
+  crackle: () => { for (let i = 0; i < 16; i++) noise({ t: 0.03, v: rnd(0.04, 0.16), f: rnd(3000, 8000), q: 1.4, delay: rnd(0, 0.9) }); },
+  gong: () => { [196, 294, 392, 523, 659].forEach((f, i) => tone({ type: i ? 'sine' : 'triangle', f, t: 2.6, v: 0.13 / (1 + i * 0.3), delay: i * 0.02 })); },
   tv: () => [784, 988, 1175].forEach((f, i) => tone({ type: 'square', f, t: 0.1, v: 0.05, lp: 3000, delay: i * 0.08 })),
 };
 

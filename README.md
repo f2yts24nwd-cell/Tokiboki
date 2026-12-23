@@ -7,7 +7,12 @@ Auf dem iPad in Safari öffnen → Teilen ⬆️ → „Zum Home-Bildschirm“.
 
 ## Inhalt
 - Startseite: animierte Weltkarte – Ort antippen und hineinzoomen (auch über „Karte“ in der Leiste)
-- 11 Orte: Haus (Wohnzimmer, Küche, Bad, Schlafzimmer), Café, Supermarkt, Friseur, Badezimmer (Regendusche, Badewanne, Waschbecken, 2 WCs), Heylinschule (Flur und Klassenzimmer der 4A), itmX Büro (Empfang, 3 Büros, Meetingraum), Festival „Tokiland“ (Hauptbühne, Waldbühne, Riesenrad, DJ-Pult mit echter Musik und Scratchen), Freibad (Becken, Sprungturm, Wasserrutsche, Liegen, Kiosk), Zoo (Elefanten, Giraffen, Affen, Pinguine, Löwen, Futterautomat), Park
+- 14 Orte: Haus (Wohnzimmer, Küche, Bad, Schlafzimmer), Café, Supermarkt, Friseur, Badezimmer (Regendusche, Badewanne, Waschbecken, 2 WCs), Heylinschule (Flur und Klassenzimmer der 4A), itmX Büro (Empfang, 3 Büros, Meetingraum), Festival „Tokiland“ (Hauptbühne, Waldbühne, Riesenrad, DJ-Pult mit echter Musik und Scratchen), Freibad (Becken, Sprungturm, Wasserrutsche, Liegen, Kiosk), Zoo (Elefanten, Giraffen, Affen, Pinguine, Löwen, Futterautomat), Park – und neu:
+  - **Weihnachtsdorf:** Lebkuchenhaus, Kakaostand, Baum zum Selberschmücken, Schneemann bauen, Eisbahn, fliegender Rentierschlitten, Santas Hütte mit Adventskalender, Fangspiel „Geschenke fangen“
+  - **Silvester-Party:** Mitternachts-Countdown, eigenes Feuerwerk (Formen, Farben, Namen am Himmel), Disco-Tanzfläche, Glücks-Orakel, Wunderkerzen und Raketen
+  - **Luxus-Boutique „Maison Toki“:** Zauber-Umkleide, Spiegel, Laden, Modenschau mit wechselndem Thema und Jury
+- Missionen (🎯): drei Aufgaben gleichzeitig, dafür gibt es Toki-Taler 🪙 für schicke Kleider – alles nur im Spiel, kein echtes Geld
+- Sachen werfen (mit Schwung loslassen), Schneebälle, Figuren knuddeln sich beim Zusammenstellen
 - Auf dem Klo machen die Figuren ein 💩 – Spülung antippen und weg ist es
 - Figuren herumziehen, hinsetzen (Sofa, Stühle, Bett, Badewanne, Schaukel, Rutsche), anziehen und umstylen
 - Über 100 Gegenstände: essen, halten, kochen (🥚→🍳), Kühlschrank (💧→🧊), Geschenke auspacken …
@@ -23,6 +28,8 @@ Auf dem iPad in Safari öffnen → Teilen ⬆️ → „Zum Home-Bildschirm“.
 
 ## Technik
 Reines HTML/CSS/JavaScript ohne Build-Schritt. `sw.js` ist der Offline-Cache – bei Änderungen dort `VERSION` erhöhen.
+Neue Welten: `js/welten.js` (Szenen), `js/fest.js` (Missionen, Laden, Shows, Mini-Spiele), `js/fx.js` (Feuerwerk, Schnee, Lichter), `js/tunes.js` (Musik).
+Auf langsamen Geräten regelt `js/fx.js` die Effekte selbst herunter.
 Lokal starten: `python3 -m http.server` und `http://localhost:8000` öffnen.
 Deploy: Push auf `main` → GitHub Actions → GitHub Pages.
 
